@@ -53,7 +53,7 @@ func main() {
 	}
 
 	sort.Slice(ss, func(i, j int) bool {
-		return ss[i].Value > ss[j].Value
+		return ss[i].Value <= ss[j].Value
 	})
 
 	top := ss[:3]
