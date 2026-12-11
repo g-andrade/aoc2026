@@ -27,7 +27,7 @@ type square struct {
 }
 
 func has_tree(m *matrix, pos coords) bool {
-	if pos.I >= m.Height || pos.J >= m.Width {
+	if pos.I < 0 || pos.I >= m.Height || pos.J < 0 || pos.J >= m.Width {
 		return false
 	}
 
@@ -40,23 +40,27 @@ func check_square(c *cell, pos coords, m *matrix, acc *[]square) {
 		return
 	}
 
-	for tr_j := pos.J + 1; tr_j < m.Width; tr_j++ {
-		tr_cell := &m.Rows[pos.I][tr_j]
-		if !tr_cell.HasTree {
-			continue
+	for tr_i := pos.I; tr_i < m.Height; tr_i++ {
+		for tr_j := pos.J + 1; tr_j < m.Width; tr_j++ {
+			tr_cell := &m.Rows[tr_i][tr_j]
+			if !tr_cell.HasTree {
+				continue
+			}
+
+			relative_i := tr_i - pos.I
+			relative_j := tr_j - pos.J
+
+			bl_pos := coords{pos.I + relative_j, pos.J - relative_i}
+			br_pos := coords{bl_pos.I + relative_i, bl_pos.J + relative_j}
+
+			//log.Printf("[%v] checking for %v, %v\n", pos, bl_pos, br_pos)
+
+			if has_tree(m, bl_pos) && has_tree(m, br_pos) {
+				s := square{pos, br_pos}
+				*acc = append(*acc, s)
+			}
+
 		}
-
-		square_side := tr_j - pos.J
-		bl_pos := coords{pos.I + square_side, pos.J}
-		br_pos := coords{bl_pos.I, tr_j}
-
-		//log.Printf("[%v] checking for side %d: %v, %v\n", pos, square_side, bl_pos, br_pos)
-
-		if has_tree(m, bl_pos) && has_tree(m, br_pos) {
-			s := square{pos, br_pos}
-			*acc = append(*acc, s)
-		}
-
 	}
 }
 
