@@ -3,6 +3,8 @@
 defmodule Day07 do
   require Logger
 
+  import ExUnit.Assertions
+
   @type spec :: (
     {:precise, vec2()}
     | {:relative_to, id(), vec2()}
@@ -12,30 +14,44 @@ defmodule Day07 do
   @type vec2() :: {number(), number()}
   @type id() :: String.t()
 
+  defmodule Model do
+    defstruct [:graph]
+  end
+
   ##
 
   def main(input_path, target) do
-    specs =
+    facts =
       input_path
       |> File.read!()
       |> String.split(["\n", "\r"])
       |> Enum.map(&String.trim/1)
       |> Enum.filter(&(&1 != ""))
-      |> Map.new(&parse_spec/1)
+      |> Enum.flat_map(&parse_facts/1)
+      |> Enum.sort()
 
-    Logger.info("Parsed specs: #{inspect(specs, pretty: true)}")
 
-    coords = resolve(specs, target)
-    Logger.info("Coords of #{inspect target}: #{inspect coords}")
+    graph = Graph.new(type: :undirected)
+    graph = Enum.reduce(facts, graph, &add_fact(&2, &1))
+    Logger.notice("graph: #{inspect graph}")
+
+    precise_ids = for {id, {:precise, _}} <- facts, do: id
+    
+    Enum.each(
+      precise_ids,
+      fn id ->
+        path = Graph.get_shortest_path(graph, id, target)
+        Logger.notice("shortest path from #{inspect id}: #{inspect path}")
+      end)
   end
 
   ##
 
-  defp parse_spec(line) do
+  defp parse_facts(line) do
     #Logger.emergency("got line #{inspect line}")
     [id, "is" | tail] = String.split(line)
     spec = parse_spec_tail(tail)
-    {id, spec}
+    [{id, spec}]
   end
 
   defp parse_spec_tail(tail) do
@@ -47,7 +63,7 @@ defmodule Day07 do
         {:relative_to, id, parse_vec2(vec2_str)}
 
       ["between", id1, "and", id2] ->
-        {:between, id1, id2}
+        {:between, min(id1, id2), max(id1, id2)}
     end
   end
 
@@ -57,26 +73,41 @@ defmodule Day07 do
     {x, y}
   end
 
+  defp minus_one({x, y}) do
+    {-x, -y}
+  end
+
   ##
 
-  defp resolve(specs, target) do
-    case Map.fetch!(specs, target) do
+  defp add_fact(graph, {id, spec}) do
+    case spec do
       {:precise, coords} ->
-        coords
+        Graph.add_vertex(graph, id, [coords: coords])
 
       {:relative_to, other_id, offset} ->
-        other_coords = resolve(specs, other_id)
-        apply_offset(other_coords, offset)
+        Graph.add_edge(graph, id, other_id, label: {:relative_to, offset})
 
       {:between, id1, id2} ->
-        coords1 = resolve(specs, id1)
-        coords2 = resolve(specs, id2)
-        halfway(coords1, coords2)
+        graph
+        |> Graph.add_edge(id1, id2, label: {:between, id1, id2})
+        |> Graph.add_edge(id1, id, label: {:half_between, id2})
+        |> Graph.add_edge(id2, id, label: {:half_between, id1})
     end
   end
 
+  ##
+
+
   defp apply_offset({x, y}, {offset_x, offset_y}) do
     {x + offset_x, y + offset_y}
+  end
+
+  def diff({x1, y1}, {x2, y2}) do
+    {x1 - x2, y1 - y2}
+  end
+
+  def double({x, y}) do
+    {x * 2, y * 2}
   end
 
   defp halfway({x1, y1} = coords1, {x2, y2}) do
@@ -86,5 +117,10 @@ defmodule Day07 do
   end
 end
 
+##
+
 [input_path, target] = System.argv()
+
+Mix.install([{:libgraph, "~> 0.17"}])
+
 Day07.main(input_path, target)
